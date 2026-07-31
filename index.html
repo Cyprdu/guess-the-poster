@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -151,7 +150,13 @@
             border-radius: 5px; 
             overflow: hidden; 
         }
-        #poster-img { max-height: 100%; max-width: 100%; object-fit: contain; }
+        #poster-img { 
+            max-height: 100%; 
+            max-width: 100%; 
+            object-fit: contain; 
+            transition: opacity 0.25s ease-in-out;
+            opacity: 1;
+        }
         .timer { 
             font-size: 32px; 
             font-weight: bold; 
@@ -366,18 +371,15 @@
                     autocompleteList.innerHTML = '';
                     
                     if (data.results && data.results.length > 0) {
-                        // On prend les 6 premiers résultats
                         data.results.slice(0, 6).forEach(movie => {
                             const div = document.createElement('div');
                             const year = movie.release_date ? movie.release_date.split('-')[0] : 'N/A';
                             div.innerHTML = `<strong>${movie.title}</strong> (${year})`;
                             
-                            // Au clic sur une suggestion
                             div.addEventListener('click', function() {
                                 guessInput.value = movie.title;
                                 autocompleteList.innerHTML = '';
                                 autocompleteList.classList.add('hidden');
-                                // On valide automatiquement pour gagner du temps
                                 checkAnswer();
                             });
                             autocompleteList.appendChild(div);
@@ -389,10 +391,9 @@
                 } catch (error) {
                     console.error("Erreur de recherche", error);
                 }
-            }, 300); // Délai de 300ms après la frappe
+            }, 300);
         });
 
-        // Fermer l'autocomplétion si clic ailleurs
         document.addEventListener('click', function (e) {
             if (e.target !== guessInput) {
                 autocompleteList.innerHTML = '';
@@ -414,10 +415,11 @@
             currentMovie = availableMovies.pop();
             roundDisplay.innerText = round;
             
-            // On s'attend à ce que le dossier "poster" soit à la racine du projet
+            // Réinitialiser le poster avec l'image locale cachée
+            posterImg.onload = null;
+            posterImg.style.opacity = 1;
             posterImg.src = './poster/' + currentMovie.nom;
             
-            // Badge difficulté
             let diffLabel = currentMovie.difficulté === 'F' ? 'Facile' : 
                             currentMovie.difficulté === 'M' ? 'Moyen' : 'Difficile';
             let diffColor = currentMovie.difficulté === 'F' ? '#4caf50' : 
@@ -425,7 +427,6 @@
             diffBadge.innerText = diffLabel;
             diffBadge.style.color = diffColor;
 
-            // Récupérer le nom du film sur TMDB pour préparer la validation
             feedbackDisplay.innerHTML = "<span class='info'>Connexion à TMDB...</span>";
             submitBtn.disabled = true;
             guessInput.disabled = true;
@@ -472,16 +473,14 @@
             }, 1000);
         }
 
-        // Normalisation
         function normalizeString(str) {
             if (!str) return "";
             return str.toLowerCase()
                       .normalize("NFD")
-                      .replace(/[̀-ͯ]/g, "") 
+                      .replace(/[\u0300-\u036f]/g, "") 
                       .replace(/[^a-z0-9]/gi, '');     
         }
 
-        // Vérification de la réponse
         function checkAnswer() {
             if (isAnswered) return;
             isAnswered = true;
@@ -495,7 +494,6 @@
             const normExpected = normalizeString(expectedTitle);
             const normOriginal = normalizeString(expectedOriginalTitle);
             
-            // Attribution des points selon la difficulté
             let points = currentMovie.difficulté === 'F' ? 10 : 
                          currentMovie.difficulté === 'M' ? 20 : 30;
 
@@ -526,9 +524,21 @@
             submitBtn.classList.add('hidden');
             nextBtn.classList.remove('hidden');
             nextBtn.focus();
+            
+            // Effet de fondu (0.25 sec) pour révéler la véritable affiche
+            posterImg.style.opacity = 0; // On cache doucement
+            setTimeout(() => {
+                // On remplace l'image par la vraie affiche depuis TMDB
+                posterImg.src = `https://image.tmdb.org/t/p/w1280/${currentMovie.idposter}.jpg`;
+                
+                // On attend que la vraie image soit chargée avant de la faire apparaître
+                posterImg.onload = () => {
+                    posterImg.style.opacity = 1;
+                    posterImg.onload = null; // Nettoyage de l'événement
+                };
+            }, 250);
         }
 
-        // Écouteurs de clic et de touche
         submitBtn.addEventListener('click', checkAnswer);
         guessInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter' && !submitBtn.disabled && !isAnswered) {
@@ -554,7 +564,6 @@
             endScreen.classList.add('hidden');
         });
 
-        // Lancer le chargement au démarrage
         document.addEventListener('DOMContentLoaded', loadJSON);
     </script>
 </body>
