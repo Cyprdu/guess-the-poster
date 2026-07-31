@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -129,6 +130,7 @@
         }
         button:hover { background-color: #f40612; }
         button:disabled { background-color: #555; cursor: not-allowed; }
+        
         .game-header { 
             display: flex; 
             justify-content: space-between; 
@@ -139,6 +141,8 @@
             padding: 10px;
             border-radius: 5px;
         }
+        
+        /* Conteneur avec superposition des deux affiches */
         .poster-container { 
             position: relative; 
             margin-bottom: 20px; 
@@ -150,13 +154,21 @@
             border-radius: 5px; 
             overflow: hidden; 
         }
-        #poster-img { 
+        .poster-layer {
+            position: absolute;
             max-height: 100%; 
             max-width: 100%; 
-            object-fit: contain; 
-            transition: opacity 0.25s ease-in-out;
-            opacity: 1;
+            object-fit: contain;
         }
+        #poster-img { 
+            z-index: 1; /* L'affiche mystère en dessous */
+        }
+        #poster-true {
+            z-index: 2; /* La vraie affiche au dessus */
+            opacity: 0;
+            transition: opacity 0.25s ease-in-out;
+        }
+        
         .timer { 
             font-size: 32px; 
             font-weight: bold; 
@@ -168,6 +180,7 @@
             padding: 5px 15px; 
             border-radius: 5px;
             box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+            z-index: 10;
         }
         .difficulty { 
             position: absolute; 
@@ -178,7 +191,9 @@
             padding: 5px 10px; 
             border-radius: 5px; 
             font-weight: bold; 
+            z-index: 10;
         }
+        
         #feedback { font-size: 18px; font-weight: bold; margin-top: 15px; min-height: 27px; }
         .correct { color: #4caf50; }
         .wrong { color: #f44336; }
@@ -228,7 +243,10 @@
             </div>
 
             <div class="poster-container">
-                <img id="poster-img" src="" alt="Affiche Mystère">
+                <!-- Les deux images superposées pour le fondu croisé -->
+                <img id="poster-img" class="poster-layer" src="" alt="Affiche Mystère">
+                <img id="poster-true" class="poster-layer" src="" alt="Vraie Affiche">
+                
                 <div class="timer" id="timer">10</div>
                 <div class="difficulty" id="diff-badge"></div>
             </div>
@@ -280,6 +298,7 @@
         const restartBtn = document.getElementById('restart-btn');
         
         const posterImg = document.getElementById('poster-img');
+        const posterTrue = document.getElementById('poster-true');
         const timerDisplay = document.getElementById('timer');
         const diffBadge = document.getElementById('diff-badge');
         const scoreDisplay = document.getElementById('score');
@@ -415,9 +434,18 @@
             currentMovie = availableMovies.pop();
             roundDisplay.innerText = round;
             
-            // Réinitialiser le poster avec l'image locale cachée
-            posterImg.onload = null;
-            posterImg.style.opacity = 1;
+            // Réinitialiser les affiches
+            // 1. Cacher la vraie affiche sans transition pour que ce soit instantané
+            posterTrue.style.transition = 'none';
+            posterTrue.style.opacity = 0;
+            posterTrue.src = ''; 
+            
+            // 2. Remettre la transition en place après un micro-délai
+            setTimeout(() => {
+                posterTrue.style.transition = 'opacity 0.25s ease-in-out';
+            }, 50);
+
+            // 3. Charger l'affiche mystère locale (qui est la base en dessous)
             posterImg.src = './poster/' + currentMovie.nom;
             
             let diffLabel = currentMovie.difficulté === 'F' ? 'Facile' : 
@@ -477,7 +505,7 @@
             if (!str) return "";
             return str.toLowerCase()
                       .normalize("NFD")
-                      .replace(/[\u0300-\u036f]/g, "") 
+                      .replace(/[̀-ͯ]/g, "") 
                       .replace(/[^a-z0-9]/gi, '');     
         }
 
@@ -525,18 +553,15 @@
             nextBtn.classList.remove('hidden');
             nextBtn.focus();
             
-            // Effet de fondu (0.25 sec) pour révéler la véritable affiche
-            posterImg.style.opacity = 0; // On cache doucement
-            setTimeout(() => {
-                // On remplace l'image par la vraie affiche depuis TMDB
-                posterImg.src = `https://image.tmdb.org/t/p/w1280/${currentMovie.idposter}.jpg`;
-                
-                // On attend que la vraie image soit chargée avant de la faire apparaître
-                posterImg.onload = () => {
-                    posterImg.style.opacity = 1;
-                    posterImg.onload = null; // Nettoyage de l'événement
-                };
-            }, 250);
+            // Effet de superposition (crossfade)
+            // On charge la vraie image dans le second tag <img> situé au-dessus
+            posterTrue.src = `https://image.tmdb.org/t/p/w1280/${currentMovie.idposter}.jpg`;
+            
+            // Dès que la vraie image est chargée, on passe son opacité à 1
+            posterTrue.onload = () => {
+                posterTrue.style.opacity = 1;
+                posterTrue.onload = null; // Nettoyer l'event
+            };
         }
 
         submitBtn.addEventListener('click', checkAnswer);
